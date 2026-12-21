@@ -1,9 +1,9 @@
 import json
 
-import httpx
-
 from app.config import Settings
 from app.models import EngineeringNotes, TranscriptSegment
+
+import httpx
 
 
 SYSTEM_PROMPT = """You are a rigorous senior engineering educator. Convert a technical-video
