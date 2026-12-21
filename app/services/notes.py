@@ -22,7 +22,6 @@ Return valid JSON only, matching the requested keys."""
 CHUNK_CHAR_LIMIT = 5_000
 TARGET_TPM = 6_500
 MAX_OUTPUT_TOKENS = 1_000
-RATE_LIMIT_RETRY_SECONDS = 60
 
 
 def _endpoint(base_url: str) -> str:
@@ -53,7 +52,7 @@ def _extract_content(payload: dict[str, Any]) -> str:
 
 
 def _parse_notes(content: str) -> EngineeringNotes:
-    cleaned = re.sub(r"^\\s*```(?:json)?\\s*|\\s*```\\s*$", "", content, flags=re.I)
+    cleaned = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", content, flags=re.I)
     try:
         return EngineeringNotes.model_validate_json(cleaned)
     except ValidationError as exc:
@@ -74,7 +73,7 @@ def _is_json_mode_unsupported(response: httpx.Response) -> bool:
 
 def _http_error(response: httpx.Response) -> RuntimeError:
     status = response.status_code
-    detail = re.sub(r"\\s+", " ", response.text)[:500]
+    detail = re.sub(r"\s+", " ", response.text)[:500]
     if status == 413 and "tokens per minute" in detail.lower():
         return RuntimeError(
             "LLM request exceeded the provider's tokens-per-minute limit even after "
@@ -114,14 +113,14 @@ def _transcript_chunks(segments: list[TranscriptSegment]) -> list[str]:
         for piece in pieces:
             extra = len(piece) + (1 if current else 0)
             if current and current_size + extra > CHUNK_CHAR_LIMIT:
-                chunks.append("\\n".join(current))
+                chunks.append("\n".join(current))
                 current, current_size = [], 0
                 extra = len(piece)
             current.append(piece)
             current_size += extra
 
     if current:
-        chunks.append("\\n".join(current))
+        chunks.append("\n".join(current))
     return chunks
 
 
@@ -132,7 +131,7 @@ def _merge_notes(notes: list[EngineeringNotes]) -> EngineeringNotes:
         "version_sensitive_items", "follow_up_exercises", "verification_needed",
     )
     merged: dict[str, Any] = {
-        "summary": "\\n\\n".join(
+        "summary": "\n\n".join(
             note.summary.strip() for note in notes if note.summary.strip()
         )
     }
@@ -212,7 +211,7 @@ async def _generate_chunk(
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": "Analyze this transcript section. Return only JSON "
-             "with this schema: " + json.dumps(schema) + "\\n\\n" + chunk},
+             "with this schema: " + json.dumps(schema) + "\n\n" + chunk},
         ],
     }
     result = await _post_completion(client, endpoint, headers, payload)
