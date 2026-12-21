@@ -206,7 +206,8 @@ async def _generate_chunk(
     payload = {
         "model": settings.llm_model,
         "temperature": 0.1,
-        "max_completion_tokens": MAX_OUTPUT_TOKENS,\n        "include_reasoning": False,
+        "max_completion_tokens": MAX_OUTPUT_TOKENS,
+        "include_reasoning": False,
         "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
