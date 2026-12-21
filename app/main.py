@@ -109,71 +109,37 @@ async def analyze_playlist(request: PlaylistAnalyzeRequest) -> PlaylistAnalyzeRe
             )
             if sum(len(segment.text) for segment in transcript) > settings.max_transcript_chars:
                 raise TranscriptUnavailable("Transcript exceeds configured size limit.")
-            notes = None
-            if request.generate_notes and settings.llm_enabled:
-                notes = await generate_notes(transcript, settings)
-            results.append(PlaylistVideoResult(
-                video_id=video_id,
-                title=video["title"],
-                video_url=f"https://www.youtube.com/watch?v={video_id}",
-                status="processed",
-                transcript_language=language,
-                transcript=transcript,
-                notes=notes,
-                warning=(
-                    "AI notes are not configured."
-                    if request.generate_notes and not settings.llm_enabled else None
-                ),
-            ))
         except Exception as exc:
-            logger.warning("Playlist item %s failed (%s).", video_id, type(exc).__name__)
+            logger.warning("Playlist transcript %s failed (%s).", video_id, type(exc).__name__)
             results.append(PlaylistVideoResult(
                 video_id=video_id,
                 title=video["title"],
                 video_url=f"https://www.youtube.com/watch?v={video_id}",
                 status="failed",
                 warning=str(exc) if isinstance(exc, TranscriptUnavailable) else
-                    "Processing failed; inspect server logs for details.",
+                    "Caption retrieval failed; inspect server logs for details.",
             ))
+            continue
 
-    return PlaylistAnalyzeResponse(
-        source_url=str(request.url),
-        source_type=source_type,
-        videos_found=len(videos),
-        videos_processed=sum(item.status == "processed" for item in results),
-        results=results,
-        warnings=[
-            f"Collection processing is capped at {min(request.max_videos, settings.max_playlist_videos)} videos per request."
-        ] if len(videos) >= min(request.max_videos, settings.max_playlist_videos) else [],
-    )
+        notes, warning = None, None
+        if request.generate_notes:
+            if not settings.llm_enabled:
+                warning = "AI notes are not configured; transcript was retrieved."
+            else:
+                try:
+                    notes = await generate_notes(transcript, settings)
+                except Exception as exc:
+                    warning = "AI note generation failed; transcript was still retrieved."
+                    logger.warning("Playlist note generation %s failed (%s).", video_id, type(exc).__name__)
 
+        results.append(PlaylistVideoResult(
+            video_id=video_id,
+            title=video["title"],
+            video_url=f"https://www.youtube.com/watch?v={video_id}",
+            status="processed",
+            transcript_language=language,
+            transcript=transcript,
+            notes=notes,
+            warning=warning,
+        ))
 
-@app.post("/api/export/markdown", response_class=PlainTextResponse)
-async def export_markdown(result: AnalyzeResponse) -> PlainTextResponse:
-    lines = [
-        f"# Engineering notes: {result.video_id}",
-        "",
-        f"Source: {result.video_url}",
-        f"Caption language: {result.transcript_language}",
-        "",
-    ]
-    if result.notes:
-        lines.extend(["## Summary", result.notes.summary, ""])
-        sections = [
-            ("Key concepts", result.notes.concepts),
-            ("Implementation steps", result.notes.implementation_steps),
-            ("Code and commands", result.notes.code_and_commands),
-            ("Pitfalls", result.notes.pitfalls),
-            ("Version-sensitive items", result.notes.version_sensitive_items),
-            ("Follow-up exercises", result.notes.follow_up_exercises),
-            ("Needs verification", result.notes.verification_needed),
-        ]
-        for heading, items in sections:
-            if items:
-                lines.extend([f"## {heading}", *[f"- {item}" for item in items], ""])
-    lines.extend(["## Timestamped transcript", ""])
-    for segment in result.transcript:
-        seconds = int(segment.start_seconds)
-        stamp = f"{seconds // 60:02d}:{seconds % 60:02d}"
-        lines.append(f"- [{stamp}]({result.video_url}&t={seconds}s) {segment.text}")
-    return PlainTextResponse("\n".join(lines), media_type="text/markdown; charset=utf-8")
