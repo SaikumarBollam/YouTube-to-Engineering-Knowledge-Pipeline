@@ -86,11 +86,11 @@ async def process_video(video: dict, request: PlaylistAnalyzeRequest) -> Playlis
             try:
                 notes = await generate_notes(transcript, settings)
             except Exception as exc:
-                warning = "AI note generation failed; transcript was still retrieved."
+                warning = f"AI note generation failed: {exc}"
                 logger.warning(
-                    "Playlist note generation %s failed (%s).",
+                    "Playlist note generation %s failed: %s",
                     video_id,
-                    type(exc).__name__,
+                    exc,
                 )
 
     return PlaylistVideoResult(
@@ -209,8 +209,8 @@ async def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
                 status = "generated"
             except Exception as exc:
                 status = "failed"
-                warnings.append("AI note generation failed; transcript is still available.")
-                logger.warning("Note generation failed (%s).", type(exc).__name__)
+                warnings.append(f"AI note generation failed; transcript is still available. {exc}")
+                logger.warning("Note generation failed: %s", exc)
 
     return AnalyzeResponse(
         video_id=video_id,
