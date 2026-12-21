@@ -16,6 +16,7 @@ ul{line-height:1.7}a{color:#b7ceff}.muted,footer{color:#91a0bb;font-size:.9rem}f
 <div class="eyebrow">Engineering learning, compressed</div><h1>Turn technical videos into knowledge you can use.</h1>
 <p class="lead">Paste a YouTube URL to retrieve available captions, preserve timestamps, and optionally generate structured engineering notes. This MVP does not download video or audio.</p>
 <form id="form"><label for="url">YouTube video URL</label><input id="url" type="url" placeholder="https://www.youtube.com/watch?v=..." required><button id="submit">Extract knowledge</button></form>
+<form id="collection-form"><label for="collection-url">Playlist or channel URL</label><input id="collection-url" type="url" placeholder="https://www.youtube.com/playlist?list=..." required><label for="max-videos" style="margin-top:14px">Maximum videos to process (1–50)</label><input id="max-videos" type="number" min="1" max="50" value="10" required><button id="collection-submit">Process collection</button><p class="muted">Requires a YouTube Data API key configured by the server.</p></form>
 <div id="status" role="status" aria-live="polite"></div><section id="result" class="panel" hidden></section>
 <footer>Study aid only. Verify technical claims against primary documentation and respect creator rights and platform terms.</footer>
 </main><script>
@@ -30,4 +31,12 @@ if(d.notes){html+="<h2>Summary</h2><p>"+esc(d.notes.summary)+"</p>";html+=list("
 html+="<h2>Timestamped transcript</h2>"+d.transcript.map(s=>"<div class='segment'><a class='time' href='"+esc(d.video_url)+"&t="+Math.floor(s.start_seconds)+"s' target='_blank' rel='noopener noreferrer'>"+Math.floor(s.start_seconds/60)+":"+String(Math.floor(s.start_seconds%60)).padStart(2,"0")+"</a>"+esc(s.text)+"</div>").join("");
 result.innerHTML=html;result.hidden=false;statusBox.textContent="Done. "+d.transcript.length+" caption segments retrieved.";
 }catch(err){statusBox.textContent=err.message||"Something went wrong."}finally{button.disabled=false}});
+const collectionForm=document.querySelector("#collection-form"),collectionButton=document.querySelector("#collection-submit");
+collectionForm.addEventListener("submit",async e=>{e.preventDefault();collectionButton.disabled=true;result.hidden=true;statusBox.textContent="Reading collection and retrieving captions. This can take a while…";
+try{const r=await fetch("/api/analyze-playlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:document.querySelector("#collection-url").value,max_videos:Number(document.querySelector("#max-videos").value),generate_notes:true})});const d=await r.json();if(!r.ok)throw Error(d.detail||"Collection request failed");
+let out="<h2>Collection results</h2><p class='muted'>"+esc(d.source_type)+" · "+d.videos_processed+" of "+d.videos_found+" videos processed</p>";
+if(d.warnings?.length)out+="<ul>"+d.warnings.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>";
+out+=d.results.map(v=>"<article class='segment'><h2><a href='"+esc(v.video_url)+"' target='_blank' rel='noopener noreferrer'>"+esc(v.title)+"</a></h2><p class='muted'>"+esc(v.status)+" · "+esc(v.transcript_language||"")+"</p>"+(v.warning?"<p>"+esc(v.warning)+"</p>":"")+(v.notes?"<p>"+esc(v.notes.summary)+"</p>":"")+"</article>").join("");
+result.innerHTML=out;result.hidden=false;statusBox.textContent="Collection processing finished.";
+}catch(err){statusBox.textContent=err.message||"Something went wrong."}finally{collectionButton.disabled=false}});
 </script></body></html>
