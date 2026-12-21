@@ -137,3 +137,64 @@ async def test_malformed_json_has_clear_error():
 async def test_empty_transcript_is_rejected(configured_settings):
     with pytest.raises(RuntimeError, match="Transcript is empty"):
         await notes.generate_notes([], configured_settings)
+
+
+
+def test_transcript_is_split_without_losing_text(monkeypatch):
+    monkeypatch.setattr(notes, "CHUNK_CHAR_LIMIT", 20)
+    segments = [
+        TranscriptSegment(start_seconds=0, duration_seconds=2, text="alpha beta"),
+        TranscriptSegment(start_seconds=2, duration_seconds=2, text="gamma delta"),
+        TranscriptSegment(start_seconds=4, duration_seconds=2, text="epsilon zeta"),
+    ]
+
+    chunks = notes._transcript_chunks(segments)
+
+    combined = "\\n".join(chunks)
+    for word in ("alpha", "beta", "gamma", "delta", "epsilon", "zeta"):
+        assert word in combined
+    assert all(len(chunk) <= 20 for chunk in chunks)
+
+
+@pytest.mark.asyncio
+async def test_long_transcript_uses_multiple_paced_requests(
+    monkeypatch, configured_settings
+):
+    FakeClient.calls = []
+    FakeClient.responses = [
+        FakeResponse(payload={"choices": [{"message": {"content": json.dumps(VALID_NOTES)}}]}),
+        FakeResponse(payload={"choices": [{"message": {"content": json.dumps({
+            **VALID_NOTES, "summary": "Second section."
+        })}}]}),
+    ]
+    monkeypatch.setattr(notes.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(notes, "CHUNK_CHAR_LIMIT", 30)
+
+    delays = []
+
+    async def fake_sleep(seconds):
+        delays.append(seconds)
+
+    monkeypatch.setattr(notes.asyncio, "sleep", fake_sleep)
+    transcript = [
+        TranscriptSegment(start_seconds=0, duration_seconds=1, text="a " * 20),
+        TranscriptSegment(start_seconds=10, duration_seconds=1, text="b " * 20),
+    ]
+
+    result = await notes.generate_notes(transcript, configured_settings)
+
+    assert len(FakeClient.calls) == 2
+    assert "A concise summary." in result.summary
+    assert "Second section." in result.summary
+    assert len(delays) == 1
+    assert delays[0] >= 0
+
+
+@pytest.mark.asyncio
+async def test_tpm_413_error_explains_chunk_limit():
+    response = FakeResponse(
+        413,
+        text='{"error":{"message":"Request too large on tokens per minute (TPM)"}}',
+    )
+    with pytest.raises(RuntimeError, match="tokens-per-minute limit"):
+        notes._http_error(response)
