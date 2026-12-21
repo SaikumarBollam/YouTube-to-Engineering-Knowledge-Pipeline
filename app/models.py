@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import Literal
+
 from pydantic import BaseModel, Field, HttpUrl
 
 
@@ -59,3 +62,19 @@ class PlaylistAnalyzeResponse(BaseModel):
     videos_processed: int
     results: list[PlaylistVideoResult]
     warnings: list[str] = Field(default_factory=list)
+
+
+class JobResponse(BaseModel):
+    job_id: str
+    status: Literal["queued", "running", "completed", "partial", "failed", "cancelled"]
+    source_url: str
+    source_type: str | None = None
+    videos_found: int = 0
+    videos_processed: int = 0
+    progress_percent: int = 0
+    attempt: int = 1
+    cancel_requested: bool = False
+    error: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    results: list[PlaylistVideoResult] = Field(default_factory=list)
