@@ -32,7 +32,7 @@ Open http://127.0.0.1:8000.
 - `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`: required for AI-generated notes. The base URL may be an API root or a URL ending in `/chat/completions`.
 - `JOB_DB_PATH`: SQLite job database path; defaults to `data/jobs.sqlite3`.
 
-The LLM provider receives transcript text. Review provider privacy, data retention, and processing terms before sending private or sensitive material.
+The LLM provider receives transcript text. Review provider privacy, data retention, and processing terms before sending private or sensitive material. `LLM_BASE_URL` should be the provider API root (for example, ending in `/v1`) or the full `/chat/completions` endpoint. The application reports actionable authentication, endpoint/model, rate-limit, timeout, and response-validation errors. If a compatible provider rejects JSON mode, it retries once without the `response_format` parameter and validates the returned JSON locally.
 
 ## API
 
