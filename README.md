@@ -34,6 +34,10 @@ Open http://127.0.0.1:8000.
 
 The LLM provider receives transcript text. Review provider privacy, data retention, and processing terms before sending private or sensitive material. `LLM_BASE_URL` should be the provider API root (for example, ending in `/v1`) or the full `/chat/completions` endpoint. The application reports actionable authentication, endpoint/model, rate-limit, timeout, and response-validation errors. If a compatible provider rejects JSON mode, it retries once without the `response_format` parameter and validates the returned JSON locally.
 
+
+
+For long videos, AI note generation automatically splits the timestamped transcript into bounded sections (3,000 transcript characters per request), processes sections sequentially with pacing for provider TPM limits, and merges the validated notes without sending the full transcript in one oversized request. This can take longer for long videos on low-throughput/free tiers. The original transcript is returned even if note generation fails. The completion output is capped to control token usage.
+
 ## API
 
 - `GET /api/health`
