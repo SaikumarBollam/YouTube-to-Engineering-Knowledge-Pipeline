@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YouTube Engineering Knowledge Pipeline</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8edf8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#1c2a4a,transparent 36%),#0b1020}
+main{width:min(920px,calc(100% - 32px));margin:auto;padding:64px 0}.eyebrow{color:#91a8d8;text-transform:uppercase;letter-spacing:.16em;font-size:.75rem;font-weight:700}
+h1{font-size:clamp(2rem,5vw,3.5rem);line-height:1.08;margin:14px 0;letter-spacing:-.04em}.lead{color:#aab7d0;font-size:1.08rem;line-height:1.7;max-width:680px}
+form,.panel{border:1px solid #293653;background:#111a2d;border-radius:18px;padding:22px;margin-top:28px}label{display:block;font-weight:650;margin-bottom:10px}
+input{width:100%;padding:15px;border-radius:10px;border:1px solid #3a4a69;background:#0b1222;color:#fff;font:inherit}
+button{border:0;border-radius:10px;padding:13px 19px;background:#a9c4ff;color:#10182a;font-weight:750;font:inherit;cursor:pointer;margin-top:16px}
+button:disabled{opacity:.55;cursor:wait}#status{margin-top:18px;color:#b9c9e8}h2{margin-top:28px;font-size:1.25rem}
+.segment{border-top:1px solid #26334c;padding:12px 0;line-height:1.6}.time{color:#9eb9f2;margin-right:10px}
+ul{line-height:1.7}a{color:#b7ceff}.muted,footer{color:#91a0bb;font-size:.9rem}footer{margin-top:38px;line-height:1.6}
+</style></head><body><main>
+<div class="eyebrow">Engineering learning, compressed</div><h1>Turn technical videos into knowledge you can use.</h1>
+<p class="lead">Paste a YouTube URL to retrieve available captions, preserve timestamps, and optionally generate structured engineering notes. This MVP does not download video or audio.</p>
+<form id="form"><label for="url">YouTube video URL</label><input id="url" type="url" placeholder="https://www.youtube.com/watch?v=..." required><button id="submit">Extract knowledge</button></form>
+<div id="status" role="status" aria-live="polite"></div><section id="result" class="panel" hidden></section>
+<footer>Study aid only. Verify technical claims against primary documentation and respect creator rights and platform terms.</footer>
+</main><script>
+const form=document.querySelector("#form"),button=document.querySelector("#submit"),statusBox=document.querySelector("#status"),result=document.querySelector("#result");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const list=(title,items)=>items&&items.length?"<h2>"+esc(title)+"</h2><ul>"+items.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>":"";
+form.addEventListener("submit",async e=>{e.preventDefault();button.disabled=true;result.hidden=true;statusBox.textContent="Retrieving captions and preparing notes…";
+try{const r=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:document.querySelector("#url").value,generate_notes:true})});const d=await r.json();if(!r.ok)throw Error(d.detail||"Request failed");
+let html="<p class='muted'>Video <a href='"+esc(d.video_url)+"' target='_blank' rel='noopener noreferrer'>"+esc(d.video_id)+"</a> · Language: "+esc(d.transcript_language)+"</p>";
+if(d.warnings&&d.warnings.length)html+="<ul>"+d.warnings.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>";
+if(d.notes){html+="<h2>Summary</h2><p>"+esc(d.notes.summary)+"</p>";html+=list("Key concepts",d.notes.concepts)+list("Implementation steps",d.notes.implementation_steps)+list("Code and commands",d.notes.code_and_commands)+list("Pitfalls",d.notes.pitfalls)+list("Version-sensitive items",d.notes.version_sensitive_items)+list("Follow-up exercises",d.notes.follow_up_exercises)+list("Needs verification",d.notes.verification_needed)}
+html+="<h2>Timestamped transcript</h2>"+d.transcript.map(s=>"<div class='segment'><a class='time' href='"+esc(d.video_url)+"&t="+Math.floor(s.start_seconds)+"s' target='_blank' rel='noopener noreferrer'>"+Math.floor(s.start_seconds/60)+":"+String(Math.floor(s.start_seconds%60)).padStart(2,"0")+"</a>"+esc(s.text)+"</div>").join("");
+result.innerHTML=html;result.hidden=false;statusBox.textContent="Done. "+d.transcript.length+" caption segments retrieved.";
+}catch(err){statusBox.textContent=err.message||"Something went wrong."}finally{button.disabled=false}});
+</script></body></html>
