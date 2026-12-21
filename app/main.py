@@ -111,21 +111,31 @@ async def execute_job(job_id: str) -> None:
             settings.request_timeout_seconds,
         )
         job_store.update(job_id, source_type=source_type, videos_found=len(videos))
-        results = []
+        stored = job_store.get(job_id)
+        result_by_id = {item["video_id"]: item for item in stored["results"]}
+        completed_ids = {
+            video_id for video_id, item in result_by_id.items()
+            if item["status"] == "processed"
+        }
         for video in videos:
             current = job_store.get(job_id)
             if current and current["cancel_requested"]:
+                results = list(result_by_id.values())
                 job_store.update(
                     job_id, status="cancelled", results_json=results,
                     videos_processed=len(results),
                 )
                 return
+            if video["video_id"] in completed_ids:
+                continue
             result = await process_video(video, request)
-            results.append(result.model_dump(mode="json"))
+            result_by_id[video["video_id"]] = result.model_dump(mode="json")
+            results = list(result_by_id.values())
             job_store.update(
                 job_id, results_json=results, videos_processed=len(results)
             )
 
+        results = list(result_by_id.values())
         failures = sum(item["status"] == "failed" for item in results)
         final_status = "partial" if failures else "completed"
         job_store.update(job_id, status=final_status, results_json=results)
