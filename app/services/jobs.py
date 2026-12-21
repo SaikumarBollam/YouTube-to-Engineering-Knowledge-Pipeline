@@ -51,23 +51,24 @@ class JobStore:
         job_id = str(uuid4())
         now = utc_now()
         source_url = request["url"]
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
-                """INSERT INTO jobs (job_id, request_json, status, source_url, created_at, updated_at)
-                   VALUES (?, ?, 'queued', ?, ?, ?)""",
+                """INSERT INTO jobs (
+                    job_id, request_json, status, source_url, created_at, updated_at
+                ) VALUES (?, ?, 'queued', ?, ?, ?)""",
                 (job_id, json.dumps(request), source_url, now, now),
             )
         return self.get(job_id)
 
     def get(self, job_id: str) -> dict | None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 "SELECT * FROM jobs WHERE job_id = ?", (job_id,)
             ).fetchone()
         return self._decode(row) if row else None
 
     def list_recoverable(self) -> list[dict]:
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 "SELECT * FROM jobs WHERE status IN ('queued', 'running')"
             ).fetchall()
@@ -92,7 +93,7 @@ class JobStore:
             else int(value) if key == "cancel_requested" else value
             for key, value in values.items()
         ]
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 f"UPDATE jobs SET {assignments} WHERE job_id = ?",
                 (*params, job_id),
