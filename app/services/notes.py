@@ -17,7 +17,7 @@ claims in verification_needed. Distinguish speaker claims from established best 
 Return valid JSON only, matching the requested keys."""
 
 # Keep each individual request comfortably below common free-tier TPM ceilings.
-# 5,000 transcript characters is deliberately conservative because prompt and output
+# 3,000 transcript characters is deliberately conservative because prompt and output
 # tokens also count toward provider throughput limits.
 CHUNK_CHAR_LIMIT = 3_000
 TARGET_TPM = 6_500
