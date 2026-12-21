@@ -168,7 +168,7 @@ async def test_long_transcript_uses_multiple_paced_requests(
         })}}]}),
     ]
     monkeypatch.setattr(notes.httpx, "AsyncClient", FakeClient)
-    monkeypatch.setattr(notes, "CHUNK_CHAR_LIMIT", 30)
+    monkeypatch.setattr(notes, "CHUNK_CHAR_LIMIT", 60)
 
     delays = []
 
@@ -187,7 +187,7 @@ async def test_long_transcript_uses_multiple_paced_requests(
     assert "A concise summary." in result.summary
     assert "Second section." in result.summary
     assert len(delays) == 1
-    assert delays[0] >= 0
+    assert delays[0] > 0
 
 
 @pytest.mark.asyncio
