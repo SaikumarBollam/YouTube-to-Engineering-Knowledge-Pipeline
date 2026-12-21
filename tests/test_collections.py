@@ -6,8 +6,14 @@ from app.services.youtube import VideoUrlError, parse_collection_url
 @pytest.mark.parametrize(
     ("url", "expected"),
     [
-        ("https://www.youtube.com/playlist?list=PL1234567890", ("playlist", "PL1234567890")),
-        (\n            "https://www.youtube.com/channel/UC1234567890123456789012",\n            ("channel", "UC1234567890123456789012"),\n        ),
+        (
+            "https://www.youtube.com/playlist?list=PL1234567890",
+            ("playlist", "PL1234567890"),
+        ),
+        (
+            "https://www.youtube.com/channel/UC1234567890123456789012",
+            ("channel", "UC1234567890123456789012"),
+        ),
         ("https://www.youtube.com/@example-channel", ("handle", "example-channel")),
     ],
 )

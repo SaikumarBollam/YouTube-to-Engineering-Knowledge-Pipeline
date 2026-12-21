@@ -1,30 +1,21 @@
 # Roadmap
 
-## P0 — MVP
-- [x] YouTube URL validation.
-- [x] Caption retrieval and timestamps.
-- [x] Optional structured AI notes.
-- [x] Browser interface and URL parser tests.
+## Implemented
 
-## P1 — Learning workflow
-- [x] Playlist ingestion through YouTube Data API v3.
-- [x] Channel uploads ingestion by channel ID or @handle.
-- [x] Per-video failure reporting and bounded batch size.
-- [x] Markdown export for a single-video result.
-- [ ] Playlist-level Markdown/ZIP export.
-- [ ] Background jobs with progress, retries, cancellation, and resume.
-- [ ] Official documentation retrieval and claim-level citations.
-- [ ] Quality rubric and human review.
+- [x] Single-video transcript extraction with timestamps.
+- [x] Playlist and channel uploads ingestion through YouTube Data API v3.
+- [x] Optional structured engineering notes.
+- [x] Per-video error reporting and Markdown collection export.
+- [x] SQLite-backed background jobs with progress polling, cooperative cancellation, retry, and restart recovery.
+- [x] Skip completed videos when recovering an interrupted job.
 
-## P2 — Knowledge system
-- [ ] PostgreSQL-backed jobs and notes.
-- [ ] Semantic search, deduplication, topic maps, and learning paths.
-- [ ] Multi-provider LLM abstraction and cost tracking.
-- [ ] Transcript chaptering and source-linked concept maps.
+## Next priorities
 
-## P3 — Production readiness
-- [ ] Authentication, tenant isolation, quotas, and rate limits.
-- [ ] Idempotency, retries, and dead-letter handling.
-- [ ] Metrics, structured logs, tracing, alerts, and backups.
-- [ ] Privacy controls, retention/deletion, and security review.
-- [ ] Rights-aware visual analysis after platform and copyright review.
+1. Replace the single-process SQLite runner with a shared queue and PostgreSQL job state before multi-instance deployment.
+2. Add authentication, authorization, per-user quotas, request limits, and secret-management integration.
+3. Add structured observability: job lifecycle events, metrics, traces, redacted logs, and alerting.
+4. Add official-documentation retrieval and claim-level evidence links; distinguish transcript claims from independently verified facts.
+5. Add intelligent chapter segmentation and topic-level notes with timestamp citations.
+6. Add optional frame/slide/code visual extraction where permitted, with provenance and creator-rights safeguards.
+7. Add semantic search, deduplication, learning paths, and spaced-repetition review.
+8. Add end-to-end integration tests using mocked YouTube and LLM services.
