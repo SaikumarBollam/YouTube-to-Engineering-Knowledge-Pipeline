@@ -50,7 +50,7 @@ def parse_collection_url(raw_url: str) -> tuple[str, str]:
     parts = [part for part in parsed.path.split("/") if part]
     if len(parts) >= 2 and parts[0] == "channel" and parts[1].startswith("UC"):
         return "channel", parts[1]
-    if parts and parts[0].startswith("@"):
+    if parts and parts[0].startswith("@") and len(parts[0]) > 1:
         return "handle", parts[0][1:]
     raise VideoUrlError("Supported collection URLs: playlist, /channel/UC… or /@handle.")
 
