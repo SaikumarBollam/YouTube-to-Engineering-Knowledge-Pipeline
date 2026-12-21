@@ -32,11 +32,30 @@ html+="<h2>Timestamped transcript</h2>"+d.transcript.map(s=>"<div class='segment
 result.innerHTML=html;result.hidden=false;statusBox.textContent="Done. "+d.transcript.length+" caption segments retrieved.";
 }catch(err){statusBox.textContent=err.message||"Something went wrong."}finally{button.disabled=false}});
 const collectionForm=document.querySelector("#collection-form"),collectionButton=document.querySelector("#collection-submit");
-collectionForm.addEventListener("submit",async e=>{e.preventDefault();collectionButton.disabled=true;result.hidden=true;statusBox.textContent="Reading collection and retrieving captions. This can take a while…";
-try{const r=await fetch("/api/analyze-playlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:document.querySelector("#collection-url").value,max_videos:Number(document.querySelector("#max-videos").value),generate_notes:true})});const d=await r.json();if(!r.ok)throw Error(d.detail||"Collection request failed");
-let out="<h2>Collection results</h2><p class='muted'>"+esc(d.source_type)+" · "+d.videos_processed+" of "+d.videos_found+" videos processed</p>";
-if(d.warnings?.length)out+="<ul>"+d.warnings.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>";
-out+=d.results.map(v=>"<article class='segment'><h2><a href='"+esc(v.video_url)+"' target='_blank' rel='noopener noreferrer'>"+esc(v.title)+"</a></h2><p class='muted'>"+esc(v.status)+" · "+esc(v.transcript_language||"")+"</p>"+(v.warning?"<p>"+esc(v.warning)+"</p>":"")+(v.notes?"<p>"+esc(v.notes.summary)+"</p>":"")+"</article>").join("");
-result.innerHTML=out;result.hidden=false;statusBox.textContent="Collection processing finished.";
-}catch(err){statusBox.textContent=err.message||"Something went wrong."}finally{collectionButton.disabled=false}});
+let activeJobId=null;
+collectionForm.addEventListener("submit",async e=>{
+ e.preventDefault();collectionButton.disabled=true;result.hidden=true;
+ statusBox.textContent="Creating a persistent collection job…";
+ try{
+  const response=await fetch("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+   url:document.querySelector("#collection-url").value,
+   max_videos:Number(document.querySelector("#max-videos").value),generate_notes:true
+  })});
+  const initial=await response.json();if(!response.ok)throw Error(initial.detail||"Could not create job");
+  activeJobId=initial.job_id;
+  let job=initial;
+  while(["queued","running"].includes(job.status)){
+   statusBox.textContent="Job "+job.job_id.slice(0,8)+" · "+job.status+" · "+job.progress_percent+"% · "+job.videos_processed+"/"+job.videos_found+" videos";
+   await new Promise(resolve=>setTimeout(resolve,1200));
+   const poll=await fetch("/api/jobs/"+encodeURIComponent(activeJobId));
+   job=await poll.json();if(!poll.ok)throw Error(job.detail||"Could not read job status");
+  }
+  let out="<h2>Collection results</h2><p class='muted'>"+esc(job.status)+" · "+job.videos_processed+" of "+job.videos_found+" videos · attempt "+job.attempt+"</p>";
+  if(job.error)out+="<p>"+esc(job.error)+"</p>";
+  out+=job.results.map(v=>"<article class='segment'><h2><a href='"+esc(v.video_url)+"' target='_blank' rel='noopener noreferrer'>"+esc(v.title)+"</a></h2><p class='muted'>"+esc(v.status)+" · "+esc(v.transcript_language||"")+"</p>"+(v.warning?"<p>"+esc(v.warning)+"</p>":"")+(v.notes?"<p>"+esc(v.notes.summary)+"</p>":"")+"</article>").join("");
+  if(["completed","partial","cancelled"].includes(job.status))out+="<p><a href='/api/jobs/"+encodeURIComponent(activeJobId)+"/export/markdown' target='_blank' rel='noopener noreferrer'>Export complete collection as Markdown</a></p>";
+  result.innerHTML=out;result.hidden=false;statusBox.textContent="Job "+job.status+".";
+ }catch(err){statusBox.textContent=err.message||"Something went wrong."}
+ finally{collectionButton.disabled=false}
+});
 </script></body></html>
