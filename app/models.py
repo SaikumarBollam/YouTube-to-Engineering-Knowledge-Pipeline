@@ -7,6 +7,13 @@ class AnalyzeRequest(BaseModel):
     language: str | None = Field(default=None, min_length=2, max_length=20)
 
 
+class PlaylistAnalyzeRequest(BaseModel):
+    url: HttpUrl
+    generate_notes: bool = True
+    language: str | None = Field(default=None, min_length=2, max_length=20)
+    max_videos: int = Field(default=10, ge=1, le=50)
+
+
 class TranscriptSegment(BaseModel):
     start_seconds: float
     duration_seconds: float
@@ -31,4 +38,24 @@ class AnalyzeResponse(BaseModel):
     transcript: list[TranscriptSegment]
     notes: EngineeringNotes | None = None
     notes_status: str
+    warnings: list[str] = Field(default_factory=list)
+
+
+class PlaylistVideoResult(BaseModel):
+    video_id: str
+    title: str
+    video_url: str
+    status: str
+    transcript_language: str | None = None
+    transcript: list[TranscriptSegment] = Field(default_factory=list)
+    notes: EngineeringNotes | None = None
+    warning: str | None = None
+
+
+class PlaylistAnalyzeResponse(BaseModel):
+    source_url: str
+    source_type: str
+    videos_found: int
+    videos_processed: int
+    results: list[PlaylistVideoResult]
     warnings: list[str] = Field(default_factory=list)
