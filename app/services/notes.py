@@ -19,9 +19,9 @@ Return valid JSON only, matching the requested keys."""
 # Keep each individual request comfortably below common free-tier TPM ceilings.
 # 5,000 transcript characters is deliberately conservative because prompt and output
 # tokens also count toward provider throughput limits.
-CHUNK_CHAR_LIMIT = 5_000
+CHUNK_CHAR_LIMIT = 3_000
 TARGET_TPM = 6_500
-MAX_OUTPUT_TOKENS = 1_000
+MAX_OUTPUT_TOKENS = 1_200
 
 
 def _endpoint(base_url: str) -> str:
@@ -76,8 +76,8 @@ def _http_error(response: httpx.Response) -> RuntimeError:
     detail = re.sub(r"\s+", " ", response.text)[:500]
     if status == 413 and "tokens per minute" in detail.lower():
         return RuntimeError(
-            "LLM request exceeded the provider's tokens-per-minute limit even after "
-            "transcript chunking. Wait for the quota window to reset or reduce "
+            "LLM request exceeded the provider's tokens-per-minute limit. Wait for the quota window "
+            "to reset or reduce "
             "CHUNK_CHAR_LIMIT. Provider detail: " + detail
         )
     messages = {
@@ -206,7 +206,7 @@ async def _generate_chunk(
     payload = {
         "model": settings.llm_model,
         "temperature": 0.1,
-        "max_tokens": MAX_OUTPUT_TOKENS,
+        "max_completion_tokens": MAX_OUTPUT_TOKENS,\n        "include_reasoning": False,
         "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
