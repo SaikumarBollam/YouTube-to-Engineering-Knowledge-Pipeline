@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
@@ -130,7 +130,7 @@ async def analyze_playlist(request: PlaylistAnalyzeRequest) -> PlaylistAnalyzeRe
                     notes = await generate_notes(transcript, settings)
                 except Exception as exc:
                     warning = "AI note generation failed; transcript was still retrieved."
-                    logger.warning("Playlist note generation %s failed (%s).", video_id, type(exc).__name__)
+                    logger.warning(\n                        "Playlist note generation %s failed (%s).",\n                        video_id,\n                        type(exc).__name__,\n                    )
 
         results.append(PlaylistVideoResult(
             video_id=video_id,
